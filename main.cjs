@@ -7,6 +7,7 @@ const { app, BrowserWindow, ipcMain, shell, Menu, dialog, Notification } = requi
 const path = require('node:path');
 const { saveMedia, folderFor, findLocal } = require('./media-store.cjs');
 const { createSettings } = require('./settings.cjs');
+const prints = require('./prints-store.cjs');
 const { startUpdates, checkNow } = require('./updater.cjs');
 
 const SITE = process.env.SCRIPTGEN_URL || 'https://scriptgenn.lovable.app/app';
@@ -164,6 +165,26 @@ ipcMain.handle('app:reset-folder', event => { if (!fromSite(event)) return null;
 ipcMain.handle('app:set-notify', (event, on) => { if (!fromSite(event)) return null; settings.setNotify(on); buildMenu(); return appSettings(); });
 ipcMain.handle('app:test-notification', event => (fromSite(event) ? testNotification() : false));
 ipcMain.handle('app:check-update', event => { if (!fromSite(event)) return false; checkNow(); return true; });
+
+// Borrar prints em pasta: o site só mexe na pasta que o usuário escolheu NESTA sessão, pela janela do Windows. Os originais nunca são alterados.
+let printsFolder = null;
+const printsGuard = (event, folder) => fromSite(event) && !!printsFolder && folder === printsFolder;
+ipcMain.handle('prints:choose-folder', async event => {
+  if (!fromSite(event)) return null;
+  const result = await dialog.showOpenDialog(mainWindow, { title: 'Escolha a pasta com os prints', properties: ['openDirectory'] });
+  if (result.canceled || !result.filePaths[0]) return null;
+  printsFolder = result.filePaths[0];
+  return { folder: printsFolder, files: prints.listImages(printsFolder) };
+});
+ipcMain.handle('prints:read', (event, folder, name) => {
+  if (!printsGuard(event, folder)) return { ok: false, error: 'Pasta não permitida.' };
+  try { return { ok: true, dataUrl: prints.readImage(folder, name) }; } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('prints:write', (event, folder, name, png) => {
+  if (!printsGuard(event, folder)) return { ok: false, error: 'Pasta não permitida.' };
+  try { return { ok: true, path: prints.writeResult(folder, name, png) }; } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('prints:open-output', (event, folder) => (printsGuard(event, folder) ? shell.openPath(path.join(folder, prints.OUT)).then(err => !err) : false));
 
 app.whenReady().then(() => {
   settings = createSettings(path.join(app.getPath('userData'), 'config.json'), path.join(app.getPath('documents'), 'ScriptGen'));

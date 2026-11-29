@@ -7,7 +7,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node --test media-store.test.cjs settings.test.cjs",
+    "test": "node --test media-store.test.cjs settings.test.cjs prints-store.test.cjs",
     "dist": "electron-builder --win --publish never",
     "portable": "electron-builder --win --dir",
     "release": "electron-builder --win --publish always"
@@ -23,6 +23,7 @@
       "main.cjs",
       "preload.cjs",
       "media-store.cjs",
+      "prints-store.cjs",
       "settings.cjs",
       "updater.cjs",
       "site-version.json",
